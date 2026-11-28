@@ -11,7 +11,7 @@ public final class Jugada implements Serializable {
         this.carta = carta;
     }
 
-    public Jugador getJugador() {
+    public IJugador getJugador() {
         return this.jugador;
     }
 

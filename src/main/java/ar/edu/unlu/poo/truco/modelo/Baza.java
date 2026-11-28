@@ -34,12 +34,12 @@ public class Baza implements Serializable {
         return List.copyOf(this.jugadas);
     }
 
-    public List<Jugador> getJugadoresGanadores() {
+    public List<IJugador> getJugadoresGanadores() {
         int mejorValor = 0;
         for (Jugada jugada : this.jugadas) {
             mejorValor = Math.max(mejorValor, jugada.getCarta().getValorTruco());
         }
-        List<Jugador> ganadores = new ArrayList<>();
+        List<IJugador> ganadores = new ArrayList<>();
         for (Jugada jugada : this.jugadas) {
             if (jugada.getCarta().getValorTruco() == mejorValor) {
                 ganadores.add(jugada.getJugador());
@@ -55,7 +55,7 @@ public class Baza implements Serializable {
         }
         boolean ganaEquipo1 = false;
         boolean ganaEquipo2 = false;
-        for (Jugador ganador : this.getJugadoresGanadores()) {
+        for (IJugador ganador : this.getJugadoresGanadores()) {
             if (equipo1.contiene(ganador)) {
                 ganaEquipo1 = true;
             } else if (equipo2.contiene(ganador)) {

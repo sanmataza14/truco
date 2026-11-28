@@ -13,11 +13,16 @@ public class Ronda implements Serializable {
     private final List<Baza> bazas;
     private final List<Optional<Equipo>> resultados;
     private final EstadoTruco truco;
+    private final EstadoEnvido envido;
+    private final ReglaFlor reglaFlor;
+    private final int puntosParaGanar;
+    private boolean seCantoFlor;
     private int indiceTurno;
     private Equipo ganador;                         // null mientras no termine
     private int puntosParaElGanador;
 
-    public Ronda(List<Jugador> jugadores, Equipo equipo1, Equipo equipo2, int indiceMano) {
+    public Ronda(List<Jugador> jugadores, Equipo equipo1, Equipo equipo2, int indiceMano,
+                 ReglaFlor reglaFlor, int puntosParaGanar) {
         this.jugadores = List.copyOf(jugadores);
         this.equipo1 = equipo1;
         this.equipo2 = equipo2;
@@ -27,6 +32,9 @@ public class Ronda implements Serializable {
         this.resultados = new ArrayList<>();
         this.bazas.add(new Baza(this.jugadores.size()));
         this.truco = new EstadoTruco();
+        this.envido = new EstadoEnvido();
+        this.reglaFlor = reglaFlor;
+        this.puntosParaGanar = puntosParaGanar;
     }
 
     public void repartir(Mazo mazo) {
@@ -46,9 +54,7 @@ public class Ronda implements Serializable {
         if (!jugador.equals(this.getJugadorDeTurno())) {
             throw new IllegalStateException("No es el turno de " + jugador);
         }
-        if (this.truco.hayCantoPendiente()) {
-            throw new IllegalStateException("Primero hay que responder el " + this.truco.getCantoPendiente());
-        }
+        this.validarQueNoHayCantosPendientes();
         jugador.jugarCarta(carta);
         Baza bazaActual = this.getBazaActual();
         bazaActual.agregarJugada(jugador, carta);
@@ -67,6 +73,9 @@ public class Ronda implements Serializable {
 
     public void cantarTruco(Jugador jugador) {
         this.validarQueNoTermino();
+        if (this.envido.hayCantoPendiente()) {
+            throw new IllegalStateException("Primero hay que responder el envido");
+        }
         if (!this.truco.hayCantoPendiente() && !jugador.equals(this.getJugadorDeTurno())) {
             throw new IllegalStateException("Solo se puede cantar en tu turno");
         }
@@ -84,9 +93,113 @@ public class Ronda implements Serializable {
         this.terminar(this.equipoContrario(jugador), puntos);
     }
 
+    public void cantarEnvido(Jugador jugador, TipoEnvido tipo) {
+        this.validarQueNoTermino();
+        if (this.bazas.size() > 1) {
+            throw new IllegalStateException("El envido solo se canta en la primera baza");
+        }
+        if (this.seCantoFlor) {
+            throw new IllegalStateException("Ya se cantó flor: no hay envido");
+        }
+        if (this.reglaFlor.puedeCantarFlor(jugador)) {
+            throw new IllegalStateException("Tenés flor: tenés que cantar flor");
+        }
+        if (this.truco.getNivelAceptado() != NivelTruco.SIN_CANTAR) {
+            throw new IllegalStateException("Ya se aceptó el truco: no se puede cantar envido");
+        }
+        boolean respondeAlEnvido = this.envido.hayCantoPendiente();
+        boolean envidoVaPrimero = this.truco.hayCantoPendiente()
+                && this.truco.getEquipoQueCanto() != this.equipoDe(jugador);
+        if (!respondeAlEnvido && !envidoVaPrimero && !jugador.equals(this.getJugadorDeTurno())) {
+            throw new IllegalStateException("Solo se puede cantar en tu turno");
+        }
+        this.envido.cantar(this.equipoDe(jugador), tipo);
+    }
+
+    public void quererEnvido(Jugador jugador) {
+        this.validarQueNoTermino();
+        this.envido.querer(this.equipoDe(jugador));
+        int envido1 = this.mejorEnvido(this.equipo1);
+        int envido2 = this.mejorEnvido(this.equipo2);
+        Equipo ganadorEnvido;
+        if (envido1 == envido2) {
+            ganadorEnvido = this.getEquipoMano();          // empate: gana el mano
+        } else {
+            ganadorEnvido = envido1 > envido2 ? this.equipo1 : this.equipo2;
+        }
+        ganadorEnvido.sumarPuntos(this.envido.getPuntosSiSeQuiere(this.calcularPuntosDeLaFalta()));
+    }
+
+    public void noQuererEnvido(Jugador jugador) {
+        this.validarQueNoTermino();
+        int puntos = this.envido.noQuerer(this.equipoDe(jugador));
+        this.equipoContrario(jugador).sumarPuntos(puntos);
+    }
+
+    public void cantarFlor(Jugador jugador) {
+        this.validarQueNoTermino();
+        if (this.bazas.size() > 1 || this.seCantoFlor) {
+            throw new IllegalStateException("La flor solo se canta una vez, en la primera baza");
+        }
+        if (!this.reglaFlor.puedeCantarFlor(jugador)) {
+            throw new IllegalStateException("No podés cantar flor");
+        }
+        this.seCantoFlor = true;
+        this.envido.anular();
+        Equipo equipo = this.equipoDe(jugador);
+        Equipo rival = this.equipoContrario(jugador);
+        int florRival = this.mejorFlor(rival);
+        if (florRival == 0) {
+            equipo.sumarPuntos(3);
+            return;
+        }
+        // Flor contra flor: gana la mejor (empate: el mano) y se lleva 6 puntos
+        int florPropia = this.mejorFlor(equipo);
+        Equipo ganadorFlor;
+        if (florPropia == florRival) {
+            ganadorFlor = this.getEquipoMano();
+        } else {
+            ganadorFlor = florPropia > florRival ? equipo : rival;
+        }
+        ganadorFlor.sumarPuntos(6);
+    }
+
+    private int mejorEnvido(Equipo equipo) {
+        int mejor = 0;
+        for (Jugador jugador : equipo.getJugadores()) {
+            mejor = Math.max(mejor, jugador.calcularEnvido());
+        }
+        return mejor;
+    }
+
+    private int mejorFlor(Equipo equipo) {
+        int mejor = 0;
+        for (Jugador jugador : equipo.getJugadores()) {
+            if (this.reglaFlor.puedeCantarFlor(jugador)) {
+                mejor = Math.max(mejor, jugador.calcularFlor());
+            }
+        }
+        return mejor;
+    }
+
+    private int calcularPuntosDeLaFalta() {
+        int puntosDelQueVaGanando = Math.max(this.equipo1.getPuntos(), this.equipo2.getPuntos());
+        return this.puntosParaGanar - puntosDelQueVaGanando;
+    }
+
+    private void validarQueNoHayCantosPendientes() {
+        if (this.envido.hayCantoPendiente()) {
+            throw new IllegalStateException("Primero hay que responder el envido");
+        }
+        if (this.truco.hayCantoPendiente()) {
+            throw new IllegalStateException("Primero hay que responder el " + this.truco.getCantoPendiente());
+        }
+    }
+
     private void terminar(Equipo ganador, int puntos) {
         this.ganador = ganador;
         this.puntosParaElGanador = puntos;
+        ganador.sumarPuntos(puntos);
     }
 
     private void validarQueNoTermino() {
@@ -114,7 +227,7 @@ public class Ronda implements Serializable {
         }
         // La próxima baza la empieza el que tiró la carta ganadora; si fue parda, el mano.
         if (resultado.isPresent()) {
-            Jugador quienEmpieza = baza.getJugadoresGanadores().get(0);
+            IJugador quienEmpieza = baza.getJugadoresGanadores().get(0);
             this.indiceTurno = this.jugadores.indexOf(quienEmpieza);
         } else {
             this.indiceTurno = this.indiceMano;
@@ -153,6 +266,26 @@ public class Ronda implements Serializable {
         this.indiceTurno = (this.indiceTurno + 1) % this.jugadores.size();
     }
 
+    /** Quien tiene que actuar ahora: el que debe responder un canto, o si no hay, el de turno. */
+    public Jugador getJugadorQueResponde() {
+        Equipo equipoQueCanto = null;
+        if (this.envido.hayCantoPendiente()) {
+            equipoQueCanto = this.envido.getEquipoQueCanto();
+        } else if (this.truco.hayCantoPendiente()) {
+            equipoQueCanto = this.truco.getEquipoQueCanto();
+        }
+        if (equipoQueCanto == null) {
+            return this.getJugadorDeTurno();
+        }
+        for (int i = 0; i < this.jugadores.size(); i++) {
+            Jugador candidato = this.jugadores.get((this.indiceTurno + i) % this.jugadores.size());
+            if (!equipoQueCanto.contiene(candidato)) {
+                return candidato;
+            }
+        }
+        throw new IllegalStateException("No hay quién responda");
+    }
+
     public Jugador getJugadorDeTurno() {
         return this.jugadores.get(this.indiceTurno);
     }
@@ -187,5 +320,13 @@ public class Ronda implements Serializable {
 
     public EstadoTruco getTruco() {
         return this.truco;
+    }
+
+    public EstadoEnvido getEnvido() {
+        return this.envido;
+    }
+
+    public List<Jugador> getJugadores() {
+        return this.jugadores;
     }
 }

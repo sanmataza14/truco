@@ -4,7 +4,7 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
-public class Jugador implements Serializable {
+public class Jugador implements IJugador, Serializable {
     private static int siguienteId = 1;
 
     private final int id;
@@ -22,10 +22,12 @@ public class Jugador implements Serializable {
         this.cartasEnMano = new ArrayList<>();
     }
 
+    @Override
     public int getId() {
         return this.id;
     }
 
+    @Override
     public String getNombre() {
         return this.nombre;
     }
@@ -45,6 +47,7 @@ public class Jugador implements Serializable {
         return carta;
     }
 
+    @Override
     public List<Carta> getCartasEnMano() {
         return List.copyOf(this.cartasEnMano);
     }

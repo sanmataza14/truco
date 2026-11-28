@@ -25,9 +25,15 @@ class RondaTest {
         }
     }
 
-    private Ronda rondaConAnaMano() {
-        return new Ronda(List.of(ana, beto), nosotros, ellos, 0);
+    private Ronda crearRonda(int indiceMano, ReglaFlor reglaFlor) {
+        return new Ronda(List.of(ana, beto), nosotros, ellos, indiceMano, reglaFlor, 30);
     }
+
+    private Ronda rondaConAnaMano() {
+        return crearRonda(0, new SinFlor());
+    }
+
+    // ---------- Bazas y ganador ----------
 
     @Test
     void ganaElEquipoQueGanaDosBazas() {
@@ -42,6 +48,7 @@ class RondaTest {
 
         assertTrue(ronda.estaTerminada());
         assertEquals(nosotros, ronda.getGanador().orElseThrow());
+        assertEquals(1, nosotros.getPuntos());
     }
 
     @Test
@@ -76,7 +83,7 @@ class RondaTest {
     void siLasTresSonPardasGanaElMano() {
         darCartas(ana, new Carta(3, Palo.ESPADA), new Carta(2, Palo.ESPADA), new Carta(4, Palo.ESPADA));
         darCartas(beto, new Carta(3, Palo.BASTO), new Carta(2, Palo.BASTO), new Carta(4, Palo.BASTO));
-        Ronda ronda = new Ronda(List.of(ana, beto), nosotros, ellos, 1);   // Beto es mano
+        Ronda ronda = crearRonda(1, new SinFlor());           // Beto es mano
 
         ronda.jugarCarta(beto, new Carta(3, Palo.BASTO));
         ronda.jugarCarta(ana, new Carta(3, Palo.ESPADA));
@@ -121,7 +128,7 @@ class RondaTest {
         Jugador dani = new Jugador("Dani");
         nosotros.agregarJugador(caro);
         ellos.agregarJugador(dani);
-        Ronda ronda = new Ronda(List.of(ana, beto, caro, dani), nosotros, ellos, 0);
+        Ronda ronda = new Ronda(List.of(ana, beto, caro, dani), nosotros, ellos, 0, new SinFlor(), 30);
 
         ronda.repartir(new Mazo());
 
@@ -129,6 +136,8 @@ class RondaTest {
             assertEquals(3, jugador.getCartasEnMano().size());
         }
     }
+
+    // ---------- Truco ----------
 
     @Test
     void conUnTrucoSinResponderNoSePuedeTirarCarta() {
@@ -144,6 +153,92 @@ class RondaTest {
         ronda.cantarTruco(ana);
         ronda.noQuererTruco(beto);
         assertEquals(nosotros, ronda.getGanador().orElseThrow());
-        assertEquals(1, ronda.getPuntosParaElGanador());
+        assertEquals(1, nosotros.getPuntos());
+    }
+
+    // ---------- Envido ----------
+
+    @Test
+    void envidoQueridoLoGanaElDeMasPuntos() {
+        darCartas(ana, new Carta(7, Palo.ORO), new Carta(6, Palo.ORO), new Carta(1, Palo.ESPADA));    // 33
+        darCartas(beto, new Carta(5, Palo.BASTO), new Carta(4, Palo.BASTO), new Carta(3, Palo.COPA)); // 29
+        Ronda ronda = rondaConAnaMano();
+
+        ronda.cantarEnvido(ana, TipoEnvido.ENVIDO);
+        ronda.quererEnvido(beto);
+
+        assertEquals(2, nosotros.getPuntos());
+        assertEquals(0, ellos.getPuntos());
+    }
+
+    @Test
+    void enEmpateDeEnvidoGanaElMano() {
+        darCartas(ana, new Carta(7, Palo.ORO), new Carta(6, Palo.ORO), new Carta(1, Palo.ESPADA));    // 33
+        darCartas(beto, new Carta(7, Palo.BASTO), new Carta(6, Palo.BASTO), new Carta(3, Palo.COPA)); // 33
+        Ronda ronda = crearRonda(1, new SinFlor());                                                      // Beto es mano
+
+        ronda.cantarEnvido(beto, TipoEnvido.ENVIDO);
+        ronda.quererEnvido(ana);
+
+        assertEquals(2, ellos.getPuntos());
+    }
+
+    @Test
+    void elEnvidoVaPrimeroQueElTruco() {
+        darCartas(ana, new Carta(7, Palo.ORO), new Carta(6, Palo.ORO), new Carta(1, Palo.ESPADA));
+        darCartas(beto, new Carta(5, Palo.BASTO), new Carta(4, Palo.BASTO), new Carta(3, Palo.COPA));
+        Ronda ronda = rondaConAnaMano();
+
+        ronda.cantarTruco(ana);
+        ronda.cantarEnvido(beto, TipoEnvido.ENVIDO);   // Beto responde al truco con envido
+        ronda.quererEnvido(ana);
+
+        assertTrue(ronda.getTruco().hayCantoPendiente());   // el truco sigue esperando respuesta
+    }
+
+    @Test
+    void conEnvidoSinResponderNoSePuedeTirarCarta() {
+        darCartas(ana, new Carta(7, Palo.ORO), new Carta(6, Palo.ORO), new Carta(1, Palo.ESPADA));
+        Ronda ronda = rondaConAnaMano();
+        ronda.cantarEnvido(ana, TipoEnvido.ENVIDO);
+        assertThrows(IllegalStateException.class, () -> ronda.jugarCarta(ana, new Carta(7, Palo.ORO)));
+    }
+
+    // ---------- Flor ----------
+
+    @Test
+    void conFlorActivadaLaFlorSumaTres() {
+        darCartas(ana, new Carta(7, Palo.ORO), new Carta(5, Palo.ORO), new Carta(6, Palo.ORO));
+        darCartas(beto, new Carta(5, Palo.BASTO), new Carta(4, Palo.BASTO), new Carta(3, Palo.COPA));
+        Ronda ronda = crearRonda(0, new ConFlor());
+
+        ronda.cantarFlor(ana);
+
+        assertEquals(3, nosotros.getPuntos());
+    }
+
+    @Test
+    void florContraFlorGanaLaMejorYSuma6() {
+        darCartas(ana, new Carta(7, Palo.ORO), new Carta(5, Palo.ORO), new Carta(6, Palo.ORO));       // 38
+        darCartas(beto, new Carta(1, Palo.BASTO), new Carta(2, Palo.BASTO), new Carta(3, Palo.BASTO)); // 26
+        Ronda ronda = crearRonda(0, new ConFlor());
+
+        ronda.cantarFlor(ana);
+
+        assertEquals(6, nosotros.getPuntos());
+    }
+
+    @Test
+    void sinFlorActivadaNoSePuedeCantarFlor() {
+        darCartas(ana, new Carta(7, Palo.ORO), new Carta(5, Palo.ORO), new Carta(6, Palo.ORO));
+        Ronda ronda = crearRonda(0, new SinFlor());
+        assertThrows(IllegalStateException.class, () -> ronda.cantarFlor(ana));
+    }
+
+    @Test
+    void conFlorQuienTieneFlorNoPuedeCantarEnvido() {
+        darCartas(ana, new Carta(7, Palo.ORO), new Carta(5, Palo.ORO), new Carta(6, Palo.ORO));
+        Ronda ronda = crearRonda(0, new ConFlor());
+        assertThrows(IllegalStateException.class, () -> ronda.cantarEnvido(ana, TipoEnvido.ENVIDO));
     }
 }

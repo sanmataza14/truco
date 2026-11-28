@@ -4,7 +4,7 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
-public class Equipo implements Serializable {
+public class Equipo implements IEquipo, Serializable {
     private final String nombre;
     private final List<Jugador> jugadores;
     private int puntos;
@@ -22,7 +22,7 @@ public class Equipo implements Serializable {
         this.jugadores.add(jugador);
     }
 
-    public boolean contiene(Jugador jugador) {
+    public boolean contiene(IJugador jugador) {
         return this.jugadores.contains(jugador);
     }
 
@@ -33,10 +33,12 @@ public class Equipo implements Serializable {
         this.puntos += cantidad;
     }
 
+    @Override
     public int getPuntos() {
         return this.puntos;
     }
 
+    @Override
     public String getNombre() {
         return this.nombre;
     }
