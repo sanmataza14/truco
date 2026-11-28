@@ -12,8 +12,10 @@ public class Ronda implements Serializable {
     private final int indiceMano;
     private final List<Baza> bazas;
     private final List<Optional<Equipo>> resultados;
+    private final EstadoTruco truco;
     private int indiceTurno;
     private Equipo ganador;                         // null mientras no termine
+    private int puntosParaElGanador;
 
     public Ronda(List<Jugador> jugadores, Equipo equipo1, Equipo equipo2, int indiceMano) {
         this.jugadores = List.copyOf(jugadores);
@@ -24,6 +26,7 @@ public class Ronda implements Serializable {
         this.bazas = new ArrayList<>();
         this.resultados = new ArrayList<>();
         this.bazas.add(new Baza(this.jugadores.size()));
+        this.truco = new EstadoTruco();
     }
 
     public void repartir(Mazo mazo) {
@@ -39,11 +42,12 @@ public class Ronda implements Serializable {
     }
 
     public void jugarCarta(Jugador jugador, Carta carta) {
-        if (this.estaTerminada()) {
-            throw new IllegalStateException("La ronda ya terminó");
-        }
+        this.validarQueNoTermino();
         if (!jugador.equals(this.getJugadorDeTurno())) {
             throw new IllegalStateException("No es el turno de " + jugador);
+        }
+        if (this.truco.hayCantoPendiente()) {
+            throw new IllegalStateException("Primero hay que responder el " + this.truco.getCantoPendiente());
         }
         jugador.jugarCarta(carta);
         Baza bazaActual = this.getBazaActual();
@@ -57,10 +61,46 @@ public class Ronda implements Serializable {
     }
 
     public void irseAlMazo(Jugador jugador) {
+        this.validarQueNoTermino();
+        this.terminar(this.equipoContrario(jugador), this.truco.getPuntosEnJuego());
+    }
+
+    public void cantarTruco(Jugador jugador) {
+        this.validarQueNoTermino();
+        if (!this.truco.hayCantoPendiente() && !jugador.equals(this.getJugadorDeTurno())) {
+            throw new IllegalStateException("Solo se puede cantar en tu turno");
+        }
+        this.truco.cantar(this.equipoDe(jugador));
+    }
+
+    public void quererTruco(Jugador jugador) {
+        this.validarQueNoTermino();
+        this.truco.querer(this.equipoDe(jugador));
+    }
+
+    public void noQuererTruco(Jugador jugador) {
+        this.validarQueNoTermino();
+        int puntos = this.truco.noQuerer(this.equipoDe(jugador));
+        this.terminar(this.equipoContrario(jugador), puntos);
+    }
+
+    private void terminar(Equipo ganador, int puntos) {
+        this.ganador = ganador;
+        this.puntosParaElGanador = puntos;
+    }
+
+    private void validarQueNoTermino() {
         if (this.estaTerminada()) {
             throw new IllegalStateException("La ronda ya terminó");
         }
-        this.ganador = this.equipo1.contiene(jugador) ? this.equipo2 : this.equipo1;
+    }
+
+    private Equipo equipoDe(Jugador jugador) {
+        return this.equipo1.contiene(jugador) ? this.equipo1 : this.equipo2;
+    }
+
+    private Equipo equipoContrario(Jugador jugador) {
+        return this.equipo1.contiene(jugador) ? this.equipo2 : this.equipo1;
     }
 
     private void cerrarBaza(Baza baza) {
@@ -69,7 +109,7 @@ public class Ronda implements Serializable {
 
         Optional<Equipo> ganadorRonda = this.determinarGanador();
         if (ganadorRonda.isPresent()) {
-            this.ganador = ganadorRonda.get();
+            this.terminar(ganadorRonda.get(), this.truco.getPuntosEnJuego());
             return;
         }
         // La próxima baza la empieza el que tiró la carta ganadora; si fue parda, el mano.
@@ -122,7 +162,7 @@ public class Ronda implements Serializable {
     }
 
     public Equipo getEquipoMano() {
-        return this.equipo1.contiene(this.getMano()) ? this.equipo1 : this.equipo2;
+        return this.equipoDe(this.getMano());
     }
 
     public Baza getBazaActual() {
@@ -139,5 +179,13 @@ public class Ronda implements Serializable {
 
     public Optional<Equipo> getGanador() {
         return Optional.ofNullable(this.ganador);
+    }
+
+    public int getPuntosParaElGanador() {
+        return this.puntosParaElGanador;
+    }
+
+    public EstadoTruco getTruco() {
+        return this.truco;
     }
 }

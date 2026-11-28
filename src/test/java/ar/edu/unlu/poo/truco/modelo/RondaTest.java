@@ -129,4 +129,21 @@ class RondaTest {
             assertEquals(3, jugador.getCartasEnMano().size());
         }
     }
+
+    @Test
+    void conUnTrucoSinResponderNoSePuedeTirarCarta() {
+        darCartas(ana, new Carta(1, Palo.ESPADA), new Carta(4, Palo.ESPADA), new Carta(5, Palo.ESPADA));
+        Ronda ronda = rondaConAnaMano();
+        ronda.cantarTruco(ana);
+        assertThrows(IllegalStateException.class, () -> ronda.jugarCarta(ana, new Carta(1, Palo.ESPADA)));
+    }
+
+    @Test
+    void siNoQuierenElTrucoGanaElQueCantoUnPunto() {
+        Ronda ronda = rondaConAnaMano();
+        ronda.cantarTruco(ana);
+        ronda.noQuererTruco(beto);
+        assertEquals(nosotros, ronda.getGanador().orElseThrow());
+        assertEquals(1, ronda.getPuntosParaElGanador());
+    }
 }
