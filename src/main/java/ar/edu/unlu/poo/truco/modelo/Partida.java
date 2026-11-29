@@ -101,14 +101,15 @@ public class Partida extends Observable {
 
     public void quererEnvido(int idJugador) {
         Jugador jugador = this.validarYBuscar(idJugador);
-        this.rondaActual.quererEnvido(jugador);
-        this.registrar(jugador + ": ¡Quiero el envido!", Evento.RESPUESTA);
+        ResultadoEnvido resultado = this.rondaActual.quererEnvido(jugador);
+        this.registrar(jugador + ": ¡Quiero! " + resultado.describir(), Evento.RESPUESTA);
     }
 
     public void noQuererEnvido(int idJugador) {
         Jugador jugador = this.validarYBuscar(idJugador);
-        this.rondaActual.noQuererEnvido(jugador);
-        this.registrar(jugador + ": No quiero el envido", Evento.RESPUESTA);
+        int puntos = this.rondaActual.noQuererEnvido(jugador);
+        IEquipo ganador = this.equipo1.contiene(jugador) ? this.equipo2 : this.equipo1;
+        this.registrar(jugador + ": No quiero el envido. " + ganador.getNombre() + " suma " + puntos, Evento.RESPUESTA);
     }
 
     public void cantarFlor(int idJugador) {

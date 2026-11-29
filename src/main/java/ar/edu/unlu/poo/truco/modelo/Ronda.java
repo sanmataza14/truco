@@ -116,24 +116,30 @@ public class Ronda implements Serializable {
         this.envido.cantar(this.equipoDe(jugador), tipo);
     }
 
-    public void quererEnvido(Jugador jugador) {
+    public ResultadoEnvido quererEnvido(Jugador jugador) {
         this.validarQueNoTermino();
         this.envido.querer(this.equipoDe(jugador));
-        int envido1 = this.mejorEnvido(this.equipo1);
-        int envido2 = this.mejorEnvido(this.equipo2);
+        Jugador mejor1 = this.jugadorConMejorEnvido(this.equipo1);
+        Jugador mejor2 = this.jugadorConMejorEnvido(this.equipo2);
+        int envido1 = mejor1.calcularEnvido();
+        int envido2 = mejor2.calcularEnvido();
         Equipo ganadorEnvido;
         if (envido1 == envido2) {
             ganadorEnvido = this.getEquipoMano();          // empate: gana el mano
         } else {
             ganadorEnvido = envido1 > envido2 ? this.equipo1 : this.equipo2;
         }
-        ganadorEnvido.sumarPuntos(this.envido.getPuntosSiSeQuiere(this.calcularPuntosDeLaFalta()));
+        int puntos = this.envido.getPuntosSiSeQuiere(this.calcularPuntosDeLaFalta());
+        ganadorEnvido.sumarPuntos(puntos);
+        return new ResultadoEnvido(mejor1, envido1, mejor2, envido2, ganadorEnvido, puntos);
     }
 
-    public void noQuererEnvido(Jugador jugador) {
+    /** Devuelve los puntos que gana el equipo que cantó. */
+    public int noQuererEnvido(Jugador jugador) {
         this.validarQueNoTermino();
         int puntos = this.envido.noQuerer(this.equipoDe(jugador));
         this.equipoContrario(jugador).sumarPuntos(puntos);
+        return puntos;
     }
 
     public void cantarFlor(Jugador jugador) {
@@ -164,10 +170,12 @@ public class Ronda implements Serializable {
         ganadorFlor.sumarPuntos(6);
     }
 
-    private int mejorEnvido(Equipo equipo) {
-        int mejor = 0;
+    private Jugador jugadorConMejorEnvido(Equipo equipo) {
+        Jugador mejor = null;
         for (Jugador jugador : equipo.getJugadores()) {
-            mejor = Math.max(mejor, jugador.calcularEnvido());
+            if (mejor == null || jugador.calcularEnvido() > mejor.calcularEnvido()) {
+                mejor = jugador;
+            }
         }
         return mejor;
     }
