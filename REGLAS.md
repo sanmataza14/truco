@@ -74,6 +74,12 @@ Valor del envido: con dos cartas del mismo palo, 20 + la suma de ambas
 - Puntos no querido: la suma de todos los cantos menos el último (mínimo 1).
 - Los puntos se suman en el momento: el envido puede hacer ganar la partida a mitad de una ronda.
 
+### Limitaciones conocidas del prototipo
+
+- Jugando de a 4, cualquier jugador puede cantar envido en su turno.
+  En el truco tradicional solo pueden cantarlo los "pies" (los dos últimos en jugar).
+  Se corregirá para la versión final.
+
 ## Flor (solo si está activada)
 
 - Flor: las 3 cartas del mismo palo. Vale 20 + la suma de las 3.
