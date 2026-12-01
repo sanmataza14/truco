@@ -1,0 +1,328 @@
+@startuml diagrama-de-clases
+title Truco — Diagrama de clases (MVC + Observer)
+
+skinparam dpi 150
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 55
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam titleFontSize 18
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #555555
+skinparam ClassBorderColor #555555
+skinparam ClassBackgroundColor #FFFFFF
+skinparam ClassHeaderBackgroundColor #EEEEEE
+skinparam PackageBorderColor #888888
+skinparam PackageFontSize 13
+skinparam NoteBackgroundColor #FFFDE7
+skinparam NoteBorderColor #BBBBBB
+hide empty members
+
+' ==================== VISTA ====================
+package "vista" #E3F2FD {
+  interface IVista {
+    + setControlador(c : Controlador)
+    + iniciar()
+    + mostrarTurno(j : IJugador)
+    + mostrarMensaje(m : String)
+    + mostrarError(m : String)
+    + mostrarFinDeRonda(r : String)
+    + mostrarFinDePartida(g : String)
+  }
+  class VistaConsola {
+    - entrada : Scanner
+    - historial : List<String>
+    - controlador : Controlador
+    + iniciar()
+    + mostrarTurno(j : IJugador)
+    - mostrarEstado(j : IJugador)
+    - procesarOpcion(op : String) : boolean
+    - limpiarPantalla()
+  }
+}
+
+' ==================== CONTROLADOR ====================
+package "controlador" #E8F5E9 {
+  class Controlador {
+    - vista : IVista
+    - partida : Partida
+    + crearPartida(cant : int, puntos : int, conFlor : boolean, nombres : List<String>)
+    + jugar()
+    + jugarCarta(indice : int) : boolean
+    + cantarTruco() : boolean
+    + cantarEnvido(t : TipoEnvido) : boolean
+    + cantarFlor() : boolean
+    + quiero() : boolean
+    + noQuiero() : boolean
+    + irseAlMazo() : boolean
+    - ejecutar(accion : Runnable) : boolean
+    + actualizar(fuente : IObservable, evento : Object)
+  }
+}
+
+' ==================== OBSERVER ====================
+package "observer" #FFF3E0 {
+  interface IObservador {
+    + actualizar(fuente : IObservable, evento : Object)
+  }
+  interface IObservable {
+    + agregarObservador(o : IObservador)
+    + removerObservador(o : IObservador)
+    + notificarObservadores(evento : Object)
+  }
+  abstract class Observable {
+    - observadores : List<IObservador>
+    + agregarObservador(o : IObservador)
+    + removerObservador(o : IObservador)
+    + notificarObservadores(evento : Object)
+  }
+}
+
+' ==================== MODELO ====================
+package "modelo" #F3E5F5 {
+
+  class Partida {
+    - configuracion : ConfiguracionPartida
+    - jugadores : List<Jugador>
+    - equipo1 : Equipo
+    - equipo2 : Equipo
+    - rondaActual : Ronda
+    - indiceMano : int
+    - ultimaAccion : String
+    + agregarJugador(nombre : String) : IJugador
+    + iniciar()
+    + jugarCarta(id : int, c : Carta)
+    + cantarTruco(id : int)
+    + quererTruco(id : int)
+    + noQuererTruco(id : int)
+    + cantarEnvido(id : int, t : TipoEnvido)
+    + quererEnvido(id : int)
+    + noQuererEnvido(id : int)
+    + cantarFlor(id : int)
+    + irseAlMazo(id : int)
+    + getJugadorActivo() : IJugador
+    + getGanador() : Optional<IEquipo>
+    + estaTerminada() : boolean
+    - empezarRonda()
+    - registrar(accion : String, e : Evento)
+  }
+
+  class ConfiguracionPartida <<inmutable>> {
+    - cantidadJugadores : int
+    - puntosParaGanar : int
+    - conFlor : boolean
+    + crearReglaFlor() : ReglaFlor
+  }
+
+  class Ronda {
+    - indiceMano : int
+    - indiceTurno : int
+    - resultados : List<Optional<Equipo>>
+    - seCantoFlor : boolean
+    - puntosParaGanar : int
+    + repartir(m : Mazo)
+    + jugarCarta(j : Jugador, c : Carta)
+    + cantarTruco(j : Jugador)
+    + quererTruco(j : Jugador)
+    + noQuererTruco(j : Jugador)
+    + cantarEnvido(j : Jugador, t : TipoEnvido)
+    + quererEnvido(j : Jugador) : ResultadoEnvido
+    + noQuererEnvido(j : Jugador) : int
+    + cantarFlor(j : Jugador)
+    + irseAlMazo(j : Jugador)
+    + getJugadorQueResponde() : Jugador
+    + getGanador() : Optional<Equipo>
+    - cerrarBaza(b : Baza)
+    - determinarGanador() : Optional<Equipo>
+    - terminar(ganador : Equipo, puntos : int)
+  }
+
+  class Baza {
+    - cantidadJugadores : int
+    + agregarJugada(j : Jugador, c : Carta)
+    + estaCompleta() : boolean
+    + getEquipoGanador(e1 : Equipo, e2 : Equipo) : Optional<Equipo>
+  }
+
+  class Jugada <<inmutable>> {
+    + getJugador() : IJugador
+    + getCarta() : Carta
+  }
+
+  class EstadoTruco {
+    - nivelAceptado : NivelTruco
+    - cantoPendiente : NivelTruco
+    - equipoQueCanto : Equipo
+    - equipoConElQuiero : Equipo
+    + cantar(e : Equipo)
+    + querer(e : Equipo)
+    + noQuerer(e : Equipo) : int
+    + getPuntosEnJuego() : int
+  }
+
+  class EstadoEnvido {
+    - cantos : List<TipoEnvido>
+    - equipoQueCanto : Equipo
+    - pendiente : boolean
+    + cantar(e : Equipo, t : TipoEnvido)
+    + querer(e : Equipo)
+    + noQuerer(e : Equipo) : int
+    + getPuntosSiSeQuiere(falta : int) : int
+    + anular()
+    - sePuedeCantar(t : TipoEnvido) : boolean
+  }
+
+  class ResultadoEnvido <<inmutable>> {
+    - envidoEquipo1 : int
+    - envidoEquipo2 : int
+    - puntos : int
+    + describir() : String
+  }
+
+  interface ReglaFlor {
+    + puedeCantarFlor(j : Jugador) : boolean
+  }
+  class ConFlor
+  class SinFlor
+
+  interface IEquipo {
+    + getNombre() : String
+    + getPuntos() : int
+  }
+  class Equipo {
+    - nombre : String
+    - puntos : int
+    + agregarJugador(j : Jugador)
+    + contiene(j : IJugador) : boolean
+    + sumarPuntos(cantidad : int)
+  }
+
+  interface IJugador {
+    + getId() : int
+    + getNombre() : String
+    + getCartasEnMano() : List<Carta>
+  }
+  class Jugador {
+    - {static} siguienteId : int
+    - id : int
+    - nombre : String
+    - cartasRecibidas : List<Carta>
+    - cartasEnMano : List<Carta>
+    + recibirCarta(c : Carta)
+    + jugarCarta(c : Carta) : Carta
+    + calcularEnvido() : int
+    + tieneFlor() : boolean
+    + calcularFlor() : int
+  }
+
+  class Mazo {
+    + mezclar()
+    + sacarCarta() : Carta
+  }
+
+  class Carta <<inmutable>> {
+    - numero : int
+    - palo : Palo
+    + getValorTruco() : int
+    + getValorEnvido() : int
+    + leGanaA(otra : Carta) : boolean
+    + equals(o : Object) : boolean
+  }
+
+  enum Palo {
+    ESPADA
+    BASTO
+    ORO
+    COPA
+  }
+  enum NivelTruco {
+    SIN_CANTAR(1)
+    TRUCO(2)
+    RETRUCO(3)
+    VALE_CUATRO(4)
+    + getPuntos() : int
+    + siguiente() : NivelTruco
+  }
+  enum TipoEnvido {
+    ENVIDO(2)
+    REAL_ENVIDO(3)
+    FALTA_ENVIDO(0)
+    + getPuntos() : int
+  }
+  enum Evento {
+    NUEVA_RONDA
+    CARTA_JUGADA
+    CANTO
+    RESPUESTA
+    RONDA_TERMINADA
+    PARTIDA_TERMINADA
+  }
+}
+
+class App {
+  + {static} main(args : String[])
+}
+
+' ==================== RELACIONES ====================
+' --- Layout (líneas invisibles para ordenar) ---
+Controlador -[hidden]right- IObservador
+IObservador -[hidden]right- Observable
+
+' --- MVC ---
+App .left.> VistaConsola : crea
+App ..> Controlador : crea
+VistaConsola .up.|> IVista
+VistaConsola -right-> Controlador
+Controlador -left-> IVista
+Controlador --> Partida
+
+' --- Observer ---
+Controlador .right.|> IObservador
+Observable .down.|> IObservable
+Observable o-left-> "*" IObservador : notifica
+Observable <|-- Partida
+Partida ..> Evento
+
+' --- Modelo ---
+Partida *-- "1" ConfiguracionPartida
+Partida *-- "2" Equipo
+Partida *-- "2..4" Jugador
+Partida *-- "1" Ronda : rondaActual
+Partida --> ReglaFlor
+
+ConfiguracionPartida ..> ReglaFlor
+ConFlor ..|> ReglaFlor
+SinFlor ..|> ReglaFlor
+
+Ronda *-- "1..3" Baza
+Ronda *-- "1" EstadoTruco
+Ronda *-- "1" EstadoEnvido
+Ronda --> ReglaFlor
+Ronda o-- "2..4" Jugador
+Ronda ..> Mazo
+Ronda ..> ResultadoEnvido
+
+Baza *-- "0..4" Jugada
+Jugada --> Jugador
+Jugada --> Carta
+
+Equipo ..|> IEquipo
+Equipo o-- "1..2" Jugador
+Jugador ..|> IJugador
+Jugador o-- "0..3" Carta
+
+Mazo *-- "0..40" Carta
+Carta --> Palo
+EstadoTruco --> NivelTruco
+EstadoEnvido --> "*" TipoEnvido
+
+note bottom of Partida
+  Fachada del modelo:
+  el controlador solo habla con Partida.
+end note
+
+note "Getters, toString y constructores\nomitidos para mayor claridad." as N1
+
+@enduml
